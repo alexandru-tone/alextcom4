@@ -8,4 +8,7 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [react()],
+  server: {
+    host: '127.0.0.1',
+  },
 })
