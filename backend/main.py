@@ -1,3 +1,4 @@
+from fastapi.middleware.cors import CORSMiddleware
 import sqlite3
 
 from fastapi import FastAPI, HTTPException
@@ -26,6 +27,13 @@ init_db()
 
 app = FastAPI()
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 class TodoCreate(BaseModel):
     title: str
 
@@ -37,6 +45,12 @@ class Todo(BaseModel):
     id: int
     title: str
     done: bool = False
+
+class ChatRequest(BaseModel):
+      message: str
+
+class ChatResponse(BaseModel):
+    reply: str
 
 def row_to_todo(row) -> Todo:
     return Todo(id=row["id"], title=row["title"], done=bool(row["done"]))
@@ -84,5 +98,10 @@ def delete_todo(todo_id: int):
     if cur.rowcount == 0:
         raise HTTPException(status_code=404, detail="Todo not found")
 
+@app.post("/chat", response_model=ChatResponse)
+def chat(data: ChatRequest):
+    with get_conn() as conn:
+        count = conn.execute("SELECT COUNT(*) FROM todos").fetchone()[0]
+    return ChatResponse(reply=f"You said: {data.message}\nYou have {count} todos.")
 
 
