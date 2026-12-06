@@ -1,8 +1,17 @@
-from fastapi.middleware.cors import CORSMiddleware
+import json
 import sqlite3
 
+import anthropic
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
+
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+
+load_dotenv()
+client = anthropic.Anthropic()
+MODEL = "claude-haiku-5-5"
+
 
 DB_PATH = "todos.db"
 
@@ -52,6 +61,52 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     reply: str
 
+TOOLS = [
+    {
+        "name": "list_todos",
+        "description": "List all todos with their id, title and done status.",
+        "input_schema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "create_todo",
+        "description": "Create a new todo.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"title": {"type": "string"}},
+            "required": ["title"],
+        },
+    },
+    {
+        "name": "update_todo",
+        "description": "Change the title and/or done status of a todo, by id.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {"type": "integer"},
+                "title": {"type": "string"},
+                "done": {"type": "boolean"},
+            },
+            "required": ["id"],
+        },
+    },
+    {
+        "name": "delete_todo",
+        "description": "Delete a todo by id.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"id": {"type": "integer"}},
+            "required": ["id"],
+        },
+    },
+]
+
+SYSTEM = (
+    "You manage the user's todo list using the provided tools. "
+    "Todos are referred to by id, so call list_todos first when the user "
+    "names a todo by its title. Keep replies short."
+)
+
+
 def row_to_todo(row) -> Todo:
     return Todo(id=row["id"], title=row["title"], done=bool(row["done"]))
 
@@ -98,10 +153,60 @@ def delete_todo(todo_id: int):
     if cur.rowcount == 0:
         raise HTTPException(status_code=404, detail="Todo not found")
 
+def run_tool(name: str, args: dict) -> str:
+    try:
+        if name == "list_todos":
+            result = [t.model_dump() for t in list_todos()]
+        elif name == "create_todo":
+            result = create_todo(TodoCreate(title=args["title"])).model_dump()
+        elif name == "update_todo":
+            result = update_todo(
+                args["id"], TodoUpdate(title=args.get("title"), done=args.get("done"))
+            ).model_dump()
+        elif name == "delete_todo":
+            delete_todo(args["id"])
+            result = {"deleted": args["id"]}
+        else:
+            return f"Error: unknown tool {name}"
+        return json.dumps(result)
+    except HTTPException as e:
+        return f"Error: {e.detail}"
+
+
 @app.post("/chat", response_model=ChatResponse)
 def chat(data: ChatRequest):
-    with get_conn() as conn:
-        count = conn.execute("SELECT COUNT(*) FROM todos").fetchone()[0]
-    return ChatResponse(reply=f"You said: {data.message}\nYou have {count} todos.")
+    messages = [{"role": "user", "content": data.message}]
+
+    try:
+        for _ in range(10):  # safety limit on tool rounds
+            response = client.messages.create(
+                model=MODEL,
+                max_tokens=1024,
+                system=SYSTEM,
+                tools=TOOLS,
+                messages=messages,
+            )
+
+            if response.stop_reason != "tool_use":
+                text = "".join(b.text for b in response.content if b.type ==
+"text")
+                return ChatResponse(reply=text)
+
+            messages.append({"role": "assistant", "content": response.content})
+
+            results = []
+            for block in response.content:
+                if block.type == "tool_use":
+                    results.append({
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": run_tool(block.name, block.input),
+                    })
+            messages.append({"role": "user", "content": results})
+    except anthropic.APIError as e:
+        raise HTTPException(status_code=502, detail=f"Claude API error: {e}")
+
+    return ChatResponse(reply="I stopped after too many steps.")
+
 
 
