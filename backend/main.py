@@ -34,3 +34,22 @@ def create_todo(data: TodoCreate):
 def list_todos():
     return todos
 
+@app.patch("/todos/{todo_id}", response_model=Todo)
+def update_todo(todo_id: int, data: TodoUpdate):
+    for todo in todos:
+        if todo.id ==todo_id:
+            if data.title is not None:
+                todo.title = data.title
+            if data.done is not None:
+                todo.done = data.done
+            return todo
+    raise HTTPException(status_code=404, detail="Todo not found")
+
+@app.delete("/todos/{todo_id}", status_code=204)
+def delete_todo(todo_id: int):
+    for i, todo in enumerate(todos):
+        if todo.id == todo_id:
+            todos.pop(i)
+            return
+    raise HTTPException(status_code=404, detail="Todo no found")
+
