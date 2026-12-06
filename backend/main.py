@@ -1,5 +1,28 @@
+import sqlite3
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
+
+DB_PATH = "todos.db"
+
+def get_conn():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+def init_db():
+    with get_conn() as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS todos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                done INTEGER NOT NULL DEFAULT 0
+            )
+            """
+        )
+
+init_db()
 
 app = FastAPI()
 
@@ -15,8 +38,8 @@ class Todo(BaseModel):
     title: str
     done: bool = False
 
-todos: list[Todo] = []
-next_id = 1 
+def row_to_todo(row) -> Todo:
+    return Todo(id=row["id"], title=row["title"], done=bool(row["done"]))
 
 @app.get("/")
 def root():
@@ -24,32 +47,42 @@ def root():
 
 @app.post("/todos", response_model=Todo, status_code=201)
 def create_todo(data: TodoCreate):
-    global next_id
-    todo = Todo(id=next_id, title=data.title)
-    next_id += 1
-    todos.append(todo)
-    return todo
+    with get_conn() as conn:
+        cur = conn.execute("INSERT INTO todos (title) VALUES (?)", (data.title,))
+        row = conn.execute("SELECT * from TODOS where id = ?", (cur.lastrowid,)).fetchone()
+    return row_to_todo(row)
 
 @app.get("/todos", response_model=list[Todo])
 def list_todos():
-    return todos
+    with get_conn() as conn:
+        rows = conn.execute("SELECT * FROM todos ORDER BY id").fetchall()
+    return [row_to_todo(r) for r in rows]
 
 @app.patch("/todos/{todo_id}", response_model=Todo)
 def update_todo(todo_id: int, data: TodoUpdate):
-    for todo in todos:
-        if todo.id ==todo_id:
-            if data.title is not None:
-                todo.title = data.title
-            if data.done is not None:
-                todo.done = data.done
-            return todo
-    raise HTTPException(status_code=404, detail="Todo not found")
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM todos WHERE id = ?",
+(todo_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Todo not found")
+
+        title = data.title if data.title is not None else row["title"]
+        done = int(data.done) if data.done is not None else row["done"]
+
+        conn.execute(
+            "UPDATE todos SET title = ?, done = ? WHERE id = ?",
+            (title, done, todo_id),
+        )
+        row = conn.execute("SELECT * FROM todos WHERE id = ?",
+(todo_id,)).fetchone()
+    return row_to_todo(row)
 
 @app.delete("/todos/{todo_id}", status_code=204)
 def delete_todo(todo_id: int):
-    for i, todo in enumerate(todos):
-        if todo.id == todo_id:
-            todos.pop(i)
-            return
-    raise HTTPException(status_code=404, detail="Todo no found")
+    with get_conn() as conn:
+        cur = conn.execute("DELETE FROM todos WHERE id = ?", (todo_id,))
+    if cur.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Todo not found")
+
+
 
