@@ -1,14 +1,30 @@
+// ---------------------------------------------------------------------------
+// Imports
+// ---------------------------------------------------------------------------
 import { useState } from 'react';
 
+// ---------------------------------------------------------------------------
+// Configuration
+// ---------------------------------------------------------------------------
+// Address of the FastAPI backend.
 const API_URL = 'http://127.0.0.1:8000';
 
+// ---------------------------------------------------------------------------
+// Components
+// ---------------------------------------------------------------------------
+// Main (and only) component: one input box, one output box.
+// The text typed is sent to POST /chat, where Claude manages the todos.
 function App() {
+  // State: text in the input box, text in the output box, and a flag
+  // that is true while waiting for the backend.
   const [input, setInput] = useState('');
   const [output, setOutput] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // Runs when the form is submitted (Enter key or Send button):
+  // sends the message to the backend and shows the reply or the error.
   async function handleSubmit(event) {
-    event.preventDefault();
+    event.preventDefault(); // stop the browser from reloading the page
     const message = input.trim();
     if (!message || loading) return;
 
@@ -20,6 +36,7 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message }),
       });
+      // fetch does not throw on 4xx/5xx, so check the status ourselves.
       if (!response.ok) {
         throw new Error(`Server returned ${response.status}`);
       }
@@ -28,10 +45,12 @@ function App() {
     } catch (error) {
       setOutput(`Error: ${error.message}`);
     } finally {
+      // Always re-enable the form, on success and on failure.
       setLoading(false);
     }
   }
 
+  // What the component draws: title, the input form, and the output box.
   return (
     <div>
       <h1>Todo Chat</h1>
@@ -51,4 +70,7 @@ function App() {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Exports
+// ---------------------------------------------------------------------------
 export default App;
