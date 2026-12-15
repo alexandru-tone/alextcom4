@@ -1,4 +1,5 @@
 # Logs
+.pytest_cache/
 logs
 *.log
 npm-debug.log*
