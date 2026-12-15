@@ -94,6 +94,7 @@ function App() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Type a command..."
+            maxLength={2000}
             disabled={loading}
           />
           <button type="submit" disabled={loading}>
