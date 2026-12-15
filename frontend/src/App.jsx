@@ -20,6 +20,7 @@ function App() {
   const [input, setInput] = useState('');
   const [output, setOutput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [history, setHistory] = useState([]);
 
   // Runs when the form is submitted (Enter key or Send button):
   // sends the message to the backend and shows the reply or the error.
@@ -34,7 +35,7 @@ function App() {
       const response = await fetch(`${API_URL}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, history }),
       });
       // fetch does not throw on 4xx/5xx, so check the status ourselves.
       if (!response.ok) {
@@ -42,6 +43,13 @@ function App() {
       }
       const data = await response.json();
       setOutput(data.reply);
+      if (data.reply) {
+        setHistory([
+          ...history,
+          { role: 'user', content: message },
+          { role: 'assistant', content: data.reply },
+        ]);
+      }
     } catch (error) {
       setOutput(`Error: ${error.message}`);
     } finally {
@@ -63,6 +71,15 @@ function App() {
         />
         <button type="submit" disabled={loading}>
           {loading ? 'Sending...' : 'Send'}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setHistory([]);
+            setOutput('');
+          }}
+        >
+            New chat
         </button>
       </form>
       <pre>{output}</pre>

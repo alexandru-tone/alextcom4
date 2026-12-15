@@ -10,6 +10,7 @@ from fastapi import FastAPI, HTTPException
 
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from typing import Literal
 
 # ---------------------------------------------------------------------------
 # Claude client configuration
@@ -91,9 +92,16 @@ class Todo(BaseModel):
     done: bool = False
 
 
-# Body of POST /chat: the text typed by the user.
+# One earlier message in the conversation.
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+# Body of POST /chat: the new text typed by the user, plus the conversation so far.
 class ChatRequest(BaseModel):
-      message: str
+    message: str
+    history: list[ChatMessage] = []
 
 
 # Response of POST /chat: the text shown in the output box.
@@ -149,7 +157,16 @@ TOOLS = [
 SYSTEM = (
     "You manage the user's todo list using the provided tools. "
     "Todos are referred to by id, so call list_todos first when the user "
-    "names a todo by its title. Keep replies short."
+    "names a todo by its title. "
+    "The list can change at any time, so earlier messages in the conversation "
+    "may be out of date: call list_todos again before acting on a todo or "
+    "answering questions about the list. "
+    "Never say you created, updated or deleted something unless you called "
+    "the matching tool in this turn and it succeeded. "
+    "If a request is ambiguous (for example 'the first one' with no earlier "
+    "context, or a title that matches several todos), do not guess: ask a "
+    "short clarifying question and change nothing until the user answers. "
+    "Keep replies short."
 )
 
 
@@ -245,8 +262,9 @@ def run_tool(name: str, args: dict) -> str:
 # asks for tools, run them and send back the results; return its final text.
 @app.post("/chat", response_model=ChatResponse)
 def chat(data: ChatRequest):
-    # Each request starts a fresh conversation (no memory between messages).
-    messages = [{"role": "user", "content": data.message}]
+    # Keep only the last 20 earlier messages so cost and request size stay bounded.
+    past = [m.model_dump() for m in data.history[-20:]]
+    messages = past + [{"role": "user", "content": data.message}]
 
     try:
         for _ in range(10):  # safety limit on tool rounds
