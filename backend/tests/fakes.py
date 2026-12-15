@@ -23,6 +23,13 @@ def wants_tools(*blocks):
     return SimpleNamespace(stop_reason="tool_use", content=list(blocks))
 
 
+# A response that ends for another reason (for example "refusal" or
+# "max_tokens"), with optional text. With no text, content is empty.
+def stopped(reason, text=None):
+    content = [text_block(text)] if text else []
+    return SimpleNamespace(stop_reason=reason, content=content)
+
+
 # Stands in for anthropic.Anthropic(): returns the scripted responses in order.
 # If a scripted item is an exception, it is raised instead of returned.
 class FakeClaude:
