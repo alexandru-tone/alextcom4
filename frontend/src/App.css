@@ -1,28 +1,164 @@
+/* Page layout: chat and todo list side by side, centered. */
 .app {
-    display: flex;
-    gap: 2rem;
-    align-items: flex-start;
-    padding: 1rem;
-  }
+  display: flex;
+  gap: 1.5rem;
+  align-items: flex-start;
+  max-width: 960px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
 
-  .chat {
-    flex: 1;
+/* Both panels are white "cards". */
+.chat,
+.todos {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.chat {
+  flex: 1;
+  min-width: 0; /* lets the card shrink instead of overflowing */
+}
+
+.todos {
+  width: 300px;
+}
+
+h1,
+h2 {
+  margin: 0 0 1rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.1rem;
+}
+
+/* Input row: text box grows, buttons stay their size. */
+.chat-form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+}
+
+.chat-form input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Buttons. */
+button {
+  padding: 0.6rem 1rem;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Quieter style for the "New chat" button. */
+button.secondary {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+button.secondary:hover:not(:disabled) {
+  background: var(--bg);
+}
+
+/* Output box: keeps line breaks, wraps long lines, shows a hint when empty. */
+.output {
+  margin: 1rem 0 0;
+  padding: 1rem;
+  min-height: 6rem;
+  background: var(--bg);
+  border-radius: 8px;
+  font: inherit;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.output:empty::before {
+  content: "Claude's reply will appear here.";
+  color: var(--muted);
+}
+
+/* Todo list. */
+.todos ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.todos li {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.todos li:last-child {
+  border-bottom: none;
+}
+
+.todos .mark {
+  color: var(--muted);
+}
+
+.todos li.done .mark {
+  color: var(--done);
+}
+
+.todos .title {
+  flex: 1;
+}
+
+.todos li.done .title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.todos .id,
+.todos .empty {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* On narrow screens, stack the panels vertically. */
+@media (max-width: 700px) {
+  .app {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .todos {
-    width: 280px;
+    width: auto;
   }
-
-  .todos ul {
-    list-style: none;
-    padding: 0;
-  }
-
-  .todos li {
-    padding: 0.25rem 0;
-  }
-
-  .todos li.done {
-    text-decoration: line-through;
-    color: gray;
-  }
+}

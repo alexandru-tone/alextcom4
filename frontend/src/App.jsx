@@ -89,38 +89,41 @@ function App() {
     <div className="app">
       <div className="chat">
         <h1>Todo Chat</h1>
-          <form onSubmit={handleSubmit}>
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Type a command..."
-              disabled={loading}
-            />
-            <button type="submit" disabled={loading}>
-              {loading ? 'Sending...' : 'Send'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setHistory([]);
-                setOutput('');
-              }}
-            >
-              New chat
-            </button>
-          </form>
-          <pre>{output}</pre>
+        <form className="chat-form" onSubmit={handleSubmit}>
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Type a command..."
+            disabled={loading}
+          />
+          <button type="submit" disabled={loading}>
+            {loading ? 'Sending...' : 'Send'}
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setHistory([]);
+              setOutput('');
+            }}
+          >
+            New chat
+          </button>
+        </form>
+        <pre className="output">{output}</pre>
       </div>
 
       <aside className="todos">
-        <h2>Todos</h2>
+        <h2>Todos ({todos.length})</h2>
         {todos.length === 0 ? (
-          <p>No todos yet.</p>
+          <p className="empty">No todos yet.</p>
         ) : (
           <ul>
             {todos.map((todo) => (
               <li key={todo.id} className={todo.done ? 'done' : ''}>
-                {todo.done ? '✓' : '○'} #{todo.id} {todo.title}
+                <span className="mark">{todo.done ? '✓' : '○'}</span>
+                <span className="title">{todo.title}</span>
+                <span className="id">#{todo.id}</span>
               </li>
             ))}
           </ul>

@@ -1,0 +1,38 @@
+/* Colors used everywhere, defined once as CSS variables. */
+:root {
+  --bg: #f4f5f7;
+  --card: #ffffff;
+  --text: #1f2933;
+  --muted: #7b8794;
+  --border: #e4e7eb;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --done: #16a34a;
+}
+
+/* Dark theme: same names, different values, used when the OS is in dark mode. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121418;
+    --card: #1c1f26;
+    --text: #e6e8eb;
+    --muted: #8a94a3;
+    --border: #2d323c;
+    --accent: #6366f1;
+    --accent-hover: #818cf8;
+    --done: #4ade80;
+  }
+}
+
+/* Include padding and border in an element's width, which makes sizing predictable. */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+}
