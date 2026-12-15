@@ -1,0 +1,28 @@
+.app {
+    display: flex;
+    gap: 2rem;
+    align-items: flex-start;
+    padding: 1rem;
+  }
+
+  .chat {
+    flex: 1;
+  }
+
+  .todos {
+    width: 280px;
+  }
+
+  .todos ul {
+    list-style: none;
+    padding: 0;
+  }
+
+  .todos li {
+    padding: 0.25rem 0;
+  }
+
+  .todos li.done {
+    text-decoration: line-through;
+    color: gray;
+  }

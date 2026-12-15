@@ -1,13 +1,23 @@
 // ---------------------------------------------------------------------------
 // Imports
 // ---------------------------------------------------------------------------
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import './App.css';
 
 // ---------------------------------------------------------------------------
 // Configuration
 // ---------------------------------------------------------------------------
 // Address of the FastAPI backend.
 const API_URL = 'http://127.0.0.1:8000';
+
+// Fetch the current todo list from the backend.
+async function fetchTodos() {
+  const response = await fetch(`${API_URL}/todos`);
+  if (!response.ok) {
+    throw new Error(`Server returned ${response.status}`);
+  }
+  return response.json();
+}
 
 // ---------------------------------------------------------------------------
 // Components
@@ -21,6 +31,15 @@ function App() {
   const [output, setOutput] = useState('');
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState([]);
+  const [todos, setTodos] = useState([]);
+
+  // Load the list once, when the page first appears.
+  useEffect(() => {
+    fetchTodos()
+      .then(setTodos)
+      .catch(() => {}); // if the backend is down, just show an empty list
+  }, []);
+
 
   // Runs when the form is submitted (Enter key or Send button):
   // sends the message to the backend and shows the reply or the error.
@@ -53,6 +72,13 @@ function App() {
     } catch (error) {
       setOutput(`Error: ${error.message}`);
     } finally {
+      // Claude may have changed todos, so reload the list (even if the chat
+      // request failed halfway). Keep the old list if this fails too.
+      try {
+        setTodos(await fetchTodos());
+      } catch {
+        // ignore
+      }
       // Always re-enable the form, on success and on failure.
       setLoading(false);
     }
@@ -60,29 +86,46 @@ function App() {
 
   // What the component draws: title, the input form, and the output box.
   return (
-    <div>
-      <h1>Todo Chat</h1>
-      <form onSubmit={handleSubmit}>
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Type a command..."
-          disabled={loading}
-        />
-        <button type="submit" disabled={loading}>
-          {loading ? 'Sending...' : 'Send'}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setHistory([]);
-            setOutput('');
-          }}
-        >
-            New chat
-        </button>
-      </form>
-      <pre>{output}</pre>
+    <div className="app">
+      <div className="chat">
+        <h1>Todo Chat</h1>
+          <form onSubmit={handleSubmit}>
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Type a command..."
+              disabled={loading}
+            />
+            <button type="submit" disabled={loading}>
+              {loading ? 'Sending...' : 'Send'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setHistory([]);
+                setOutput('');
+              }}
+            >
+              New chat
+            </button>
+          </form>
+          <pre>{output}</pre>
+      </div>
+
+      <aside className="todos">
+        <h2>Todos</h2>
+        {todos.length === 0 ? (
+          <p>No todos yet.</p>
+        ) : (
+          <ul>
+            {todos.map((todo) => (
+              <li key={todo.id} className={todo.done ? 'done' : ''}>
+                {todo.done ? '✓' : '○'} #{todo.id} {todo.title}
+              </li>
+            ))}
+          </ul>
+        )}
+      </aside>
     </div>
   );
 }
